@@ -18,8 +18,8 @@ import "fmt"
 // The CEF build this repository mirrors. Bumping these is the whole content of
 // a Chromium security update: change them, run the mirror workflow, publish.
 const (
-	CEFVersion      = "156.0.30+g6028375+chromium-156.0.8078.96"
-	ChromiumVersion = "156.0.8078.96"
+	CEFVersion      = "158.0.7+g8900448+chromium-158.0.8127.108"
+	ChromiumVersion = "158.0.8127.108"
 
 	// UpstreamHost is where the mirror workflow fetches from. It is recorded
 	// rather than hard-coded in the workflow so provenance and process live in
@@ -68,14 +68,14 @@ var Assets = map[Platform]Asset{
 	Linux64: {
 		Platform:     Linux64,
 		Name:         "cef-" + CEFVersion + "-linux64.tar.zst",
-		SHA256:       "bbba8e19bb539043fdd5217cc094dc2e459c1faf1da1a64383ade4a0009d7686",
-		UpstreamSHA1: "0b4c2189e3b93033bbef13add1a86f66849c1e62",
+		SHA256:       "4aab85bb2784855f1c90fedd98825545146c1b5acf5acdb665bbec62746a46f2",
+		UpstreamSHA1: "8254a68ce46a6eff19c76ad964dcab5f5d50b02d",
 	},
 	LinuxARM64: {
 		Platform:     LinuxARM64,
 		Name:         "cef-" + CEFVersion + "-linuxarm64.tar.zst",
-		SHA256:       "73489c014e489669237424f894a814be1c82fc00b3e9b72dc33e33574557a988",
-		UpstreamSHA1: "ea8f06c33514f9f3d75ca003437f9ac45223e07d",
+		SHA256:       "ba960d9f16a5fc27f698c61345a7075db1ff60f0330d9dbb0b6a76dd2b1beb7e",
+		UpstreamSHA1: "3631929f252895b585ed044fa4c3ee26d1d6727d",
 	},
 }
 
