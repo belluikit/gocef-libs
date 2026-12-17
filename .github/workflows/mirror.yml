@@ -143,11 +143,56 @@ jobs:
 
           # The subprocess helper, built for the target. It is prebuilt here so
           # `bellui package` does not need a C toolchain.
+          #
+          # linux64 builds in a stock Ubuntu container, not on the runner. The
+          # hosted ubuntu-26.04 image's toolchain targets x86-64-v3: its gcc
+          # defaults to -march=x86-64-v3 and its libc's crt1.o is marked v3, so
+          # every program it links needs AVX2, whatever -march says (measured:
+          # gocef-libs#7). The stock image defaults to baseline x86-64, and the
+          # check below fails the run if that ever stops being true. Pinned by
+          # digest so the toolchain image does not move under the mirror; the
+          # packages apt installs into it still follow the archive.
           case "$PLATFORM" in
-            linux64)    cc="cc" ;;
-            linuxarm64) cc="aarch64-linux-gnu-gcc" ;;
+            linux64)
+              docker run --rm -v "$PWD:/w" -w /w -u 0 \
+                ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd \
+                bash -euc 'apt-get update -qq
+                           DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends gcc libc6-dev >/dev/null
+                           gcc --version | head -1
+                           cc -O2 -I "$1" -DCEF_API_VERSION=13300 -o payload/cef_helper helper/helper.c -ldl
+                           chown "$2" payload/cef_helper' _ "$dist" "$(id -u):$(id -g)"
+              ;;
+            linuxarm64)
+              aarch64-linux-gnu-gcc -O2 -I "$dist" -DCEF_API_VERSION=13300 -o payload/cef_helper helper/helper.c -ldl
+              ;;
           esac
-          $cc -O2 -I "$dist" -DCEF_API_VERSION=13300 -o payload/cef_helper helper/helper.c -ldl
+
+          # The helper must run on every CPU libcef.so runs on. A toolchain
+          # that targets a newer x86-64 level marks the binary with it, and
+          # the loader then refuses to start the helper on an older CPU
+          # ("CPU ISA level is lower than required"): Chromium's GPU and
+          # network processes never launch and the browser aborts. The 156
+          # and 158 payloads shipped a helper needing x86-64-v3 (AVX2), which
+          # an Ivy Bridge machine cannot run; the 151 and 154 ones needed only
+          # the baseline. So check the mark rather than trust the toolchain.
+          if [ "$PLATFORM" = linux64 ]; then
+            isa=$(readelf -n payload/cef_helper | sed -n 's/.*x86 ISA needed: //p')
+            echo "cef_helper x86 ISA needed: ${isa:-none recorded}"
+            case "$isa" in
+              *v2*|*v3*|*v4*)
+                echo "cef_helper needs more than baseline x86-64; it would not start on older CPUs" >&2
+                # Name what the mark came from, so the next person does not
+                # have to rebuild the toolchain to find out.
+                for o in "$(cc -print-file-name=crt1.o)" "$(cc -print-file-name=crti.o)" \
+                         "$(cc -print-file-name=crtbeginS.o)" "$(cc -print-file-name=libc_nonshared.a)"; do
+                  echo "  $(basename "$o"): $(readelf -n "$o" 2>/dev/null | sed -n 's/.*x86 ISA needed: //p' | sort -u | tr '\n' ' ')" >&2
+                done
+                echo "  cc: $(readlink -f "$(command -v cc)"), $(cc --version | head -1)" >&2
+                echo "  dpkg architecture: $(dpkg --print-architecture), libc6-dev $(dpkg-query -W -f='${Version} ${Architecture}' libc6-dev 2>/dev/null)" >&2
+                cc -Q --help=target -O2 2>/dev/null | grep -E '^ +-march=' >&2 || true
+                exit 1 ;;
+            esac
+          fi
 
           cp "$dist/LICENSE.txt" payload/LICENSE.cef.txt
 

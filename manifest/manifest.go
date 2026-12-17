@@ -68,7 +68,7 @@ var Assets = map[Platform]Asset{
 	Linux64: {
 		Platform:     Linux64,
 		Name:         "cef-" + CEFVersion + "-linux64.tar.zst",
-		SHA256:       "4aab85bb2784855f1c90fedd98825545146c1b5acf5acdb665bbec62746a46f2",
+		SHA256:       "7f0712a77930d4c034c31c558d9601f93cf76855f02bb7dc8645613c51a9f98f",
 		UpstreamSHA1: "8254a68ce46a6eff19c76ad964dcab5f5d50b02d",
 	},
 	LinuxARM64: {
