@@ -149,6 +149,24 @@ jobs:
           esac
           $cc -O2 -I "$dist" -DCEF_API_VERSION=13300 -o payload/cef_helper helper/helper.c -ldl
 
+          # The helper must run on every CPU libcef.so runs on. A toolchain
+          # that targets a newer x86-64 level marks the binary with it, and
+          # the loader then refuses to start the helper on an older CPU
+          # ("CPU ISA level is lower than required"): Chromium's GPU and
+          # network processes never launch and the browser aborts. The 156
+          # and 158 payloads shipped a helper needing x86-64-v3 (AVX2), which
+          # an Ivy Bridge machine cannot run; the 151 and 154 ones needed only
+          # the baseline. So check the mark rather than trust the toolchain.
+          if [ "$PLATFORM" = linux64 ]; then
+            isa=$(readelf -n payload/cef_helper | sed -n 's/.*x86 ISA needed: //p')
+            echo "cef_helper x86 ISA needed: ${isa:-none recorded}"
+            case "$isa" in
+              *v2*|*v3*|*v4*)
+                echo "cef_helper needs more than baseline x86-64; it would not start on older CPUs" >&2
+                exit 1 ;;
+            esac
+          fi
+
           cp "$dist/LICENSE.txt" payload/LICENSE.cef.txt
 
           # Chromium's third-party notices. CEF's LICENSE.txt covers CEF only;
