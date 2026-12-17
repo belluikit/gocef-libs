@@ -163,6 +163,15 @@ jobs:
             case "$isa" in
               *v2*|*v3*|*v4*)
                 echo "cef_helper needs more than baseline x86-64; it would not start on older CPUs" >&2
+                # Name what the mark came from, so the next person does not
+                # have to rebuild the toolchain to find out.
+                for o in "$(cc -print-file-name=crt1.o)" "$(cc -print-file-name=crti.o)" \
+                         "$(cc -print-file-name=crtbeginS.o)" "$(cc -print-file-name=libc_nonshared.a)"; do
+                  echo "  $(basename "$o"): $(readelf -n "$o" 2>/dev/null | sed -n 's/.*x86 ISA needed: //p' | sort -u | tr '\n' ' ')" >&2
+                done
+                echo "  cc: $(readlink -f "$(command -v cc)"), $(cc --version | head -1)" >&2
+                echo "  dpkg architecture: $(dpkg --print-architecture), libc6-dev $(dpkg-query -W -f='${Version} ${Architecture}' libc6-dev 2>/dev/null)" >&2
+                cc -Q --help=target -O2 2>/dev/null | grep -E '^ +-march=' >&2 || true
                 exit 1 ;;
             esac
           fi
