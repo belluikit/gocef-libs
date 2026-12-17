@@ -143,11 +143,29 @@ jobs:
 
           # The subprocess helper, built for the target. It is prebuilt here so
           # `bellui package` does not need a C toolchain.
+          #
+          # linux64 builds in a stock Ubuntu container, not on the runner. The
+          # hosted ubuntu-26.04 image's toolchain targets x86-64-v3: its gcc
+          # defaults to -march=x86-64-v3 and its libc's crt1.o is marked v3, so
+          # every program it links needs AVX2, whatever -march says (measured:
+          # gocef-libs#7). The stock image defaults to baseline x86-64, and the
+          # check below fails the run if that ever stops being true. Pinned by
+          # digest so the toolchain image does not move under the mirror; the
+          # packages apt installs into it still follow the archive.
           case "$PLATFORM" in
-            linux64)    cc="cc" ;;
-            linuxarm64) cc="aarch64-linux-gnu-gcc" ;;
+            linux64)
+              docker run --rm -v "$PWD:/w" -w /w -u 0 \
+                ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd \
+                bash -euc 'apt-get update -qq
+                           DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends gcc libc6-dev >/dev/null
+                           gcc --version | head -1
+                           cc -O2 -I "$1" -DCEF_API_VERSION=13300 -o payload/cef_helper helper/helper.c -ldl
+                           chown "$2" payload/cef_helper' _ "$dist" "$(id -u):$(id -g)"
+              ;;
+            linuxarm64)
+              aarch64-linux-gnu-gcc -O2 -I "$dist" -DCEF_API_VERSION=13300 -o payload/cef_helper helper/helper.c -ldl
+              ;;
           esac
-          $cc -O2 -I "$dist" -DCEF_API_VERSION=13300 -o payload/cef_helper helper/helper.c -ldl
 
           # The helper must run on every CPU libcef.so runs on. A toolchain
           # that targets a newer x86-64 level marks the binary with it, and
